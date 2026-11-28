@@ -18,7 +18,7 @@ Departemen Teknik Geomatika — FTSPK — Institut Teknologi Sepuluh Nopember (I
 ## Struktur Direktori
 
 ```text
-RINGKAS/
+/
 ├── 01. DATA/                    # Dataset GeoJSON/JSON & logo (ITS, Geomatika)
 ├── 02. SQL/                     # Skrip aktivasi PostGIS, skema tabel, query & fungsi
 │   ├── 01_aktivasi_postgis.sql
