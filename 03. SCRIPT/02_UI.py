@@ -130,8 +130,8 @@ body.mobile-mode .page-title { font-size: 14px; }
 body.mobile-mode .grid-4, body.mobile-mode .grid-3, body.mobile-mode .grid-2 { grid-template-columns: 1fr; }
 body.mobile-mode .content { padding: 14px; gap: 14px; }
 body.mobile-mode .map-wrapper { height: 520px; min-height: 460px; }
-body.mobile-mode .basemap-bar { top: 10px; right: 10px; left: 52px; overflow-x: auto; padding: 4px; }
-body.mobile-mode .bm-btn { padding: 5px 10px; font-size: 11px; white-space: nowrap; }
+body.mobile-mode .basemap-bar { top: 10px; bottom: auto; right: 10px; left: 52px; height: auto; align-items: center; overflow-x: auto; flex-wrap: nowrap; padding: 4px; scrollbar-width: none; }
+body.mobile-mode .bm-btn { padding: 5px 10px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
 body.mobile-mode .map-overlay-left { top: 58px; left: 10px; width: 205px; padding: 10px; font-size: 11px; }
 body.mobile-mode .route-banner { bottom: 10px; left: 10px; right: 10px; padding: 10px 12px; flex-direction: column; align-items: flex-start; gap: 6px; }
 body.mobile-mode #routeHeadline { font-size: 13px !important; line-height: 1.3; }
@@ -248,8 +248,9 @@ tbody tr:nth-child(even) { background: var(--color-surface-low); }
   thead th { font-size: 10px; padding: 8px; white-space: nowrap; }
   tbody td { padding: 8px; }
   .btn { font-size: 11px; padding: 6px 10px; white-space: nowrap; }
-  .basemap-bar { top: auto; bottom: 120px; right: 12px; left: 12px; overflow-x: auto; }
-  .map-overlay-left { width: calc(100% - 24px); left: 12px; }
+  .basemap-bar { top: 10px; bottom: auto; right: 10px; left: 52px; height: auto; align-items: center; overflow-x: auto; flex-wrap: nowrap; padding: 4px; scrollbar-width: none; }
+  .bm-btn { padding: 5px 10px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+  .map-overlay-left { top: 58px; left: 10px; width: 205px; padding: 10px; font-size: 11px; }
 }
 """
 
@@ -329,7 +330,10 @@ TEMPLATES: dict[str, str] = {
       }
     }
     (function initViewMode() {
-      if (localStorage.getItem('geomedis_view_mode') === 'mobile') setViewMode('mobile');
+      const saved = localStorage.getItem('geomedis_view_mode');
+      if (saved === 'mobile' || (!saved && window.innerWidth <= 768)) {
+        setViewMode('mobile');
+      }
     })();
   </script>
   {% block scripts %}{% endblock %}
@@ -348,19 +352,24 @@ TEMPLATES: dict[str, str] = {
       <button class="bm-btn {% if loop.first %}active{% endif %}" onclick="switchBasemap('{{ bm.id }}', this)">{{ bm.name }}</button>
     {% endfor %}
   </div>
-  <div class="map-overlay-left">
-    <h4 style="color:var(--color-deep-teal);margin-bottom:8px;">Kontrol Layer</h4>
-    <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;margin-bottom:10px;">
-      <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('kecamatan', this.checked)" /><span style="width:12px;height:10px;border:1.5px solid #195A5F;background:rgba(18,184,176,0.22);border-radius:2px;display:inline-block;flex-shrink:0;"></span> Batas Kecamatan</label>
-      <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('jalan', this.checked)" /><span style="width:13px;height:3px;background:#334155;border-radius:2px;display:inline-block;flex-shrink:0;"></span> Jaringan Jalan</label>
-      <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('rs', this.checked)" /><span style="width:11px;height:11px;border-radius:50%;background:#195A5F;border:2px solid #fff;box-shadow:0 0 0 1px #195A5F;display:inline-block;flex-shrink:0;"></span> Rumah Sakit (Kemenkes)</label>
-      <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('buffer', this.checked)" /><span style="width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,#16A34A 25%,#EAB308 58%,#DC2626 95%);border:1px solid rgba(0,0,0,0.25);display:inline-block;flex-shrink:0;"></span> Buffer Gradasi</label>
-      <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('bottleneck', this.checked)" /><span style="width:11px;height:11px;border-radius:50%;background:#BA3C28;border:2px solid #fff;box-shadow:0 0 0 1px #BA3C28;display:inline-block;flex-shrink:0;"></span> Bottleneck Rel KA</label>
+  <div class="map-overlay-left" id="layerPanel">
+    <div onclick="toggleLayerPanel()" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;gap:10px;">
+      <h4 style="color:var(--color-deep-teal);margin:0;">Kontrol Layer</h4>
+      <span id="layerPanelToggle" class="mono" style="font-size:10.5px;font-weight:700;color:var(--color-deep-teal);background:var(--color-surface-low);padding:2px 8px;border-radius:999px;">Tutup</span>
     </div>
-    <div style="border-top:1px solid var(--color-border-subtle);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
-      <label style="font-size:12px;"><input type="checkbox" id="detourCheck" onchange="recomputeCurrent()" /> Detour Flyover</label>
-      <div id="liveCondText" class="mono" style="font-size:11px;color:var(--color-text-muted);">Deteksi jam &amp; cuaca...</div>
-      <button class="btn btn-primary" style="width:100%;padding:7px 10px;font-size:12px;" onclick="useMyLocation()">Gunakan Lokasi Saya</button>
+    <div id="layerPanelBody" style="margin-top:8px;">
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;margin-bottom:10px;">
+        <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('kecamatan', this.checked)" /><span style="width:12px;height:10px;border:1.5px solid #195A5F;background:rgba(18,184,176,0.22);border-radius:2px;display:inline-block;flex-shrink:0;"></span> Batas Kecamatan</label>
+        <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('jalan', this.checked)" /><span style="width:13px;height:3px;background:#334155;border-radius:2px;display:inline-block;flex-shrink:0;"></span> Jaringan Jalan</label>
+        <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('rs', this.checked)" /><span style="width:11px;height:11px;border-radius:50%;background:#195A5F;border:2px solid #fff;box-shadow:0 0 0 1px #195A5F;display:inline-block;flex-shrink:0;"></span> Rumah Sakit (Kemenkes)</label>
+        <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('buffer', this.checked)" /><span style="width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,#16A34A 25%,#EAB308 58%,#DC2626 95%);border:1px solid rgba(0,0,0,0.25);display:inline-block;flex-shrink:0;"></span> Buffer Gradasi</label>
+        <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" checked onchange="toggleLayer('bottleneck', this.checked)" /><span style="width:11px;height:11px;border-radius:50%;background:#BA3C28;border:2px solid #fff;box-shadow:0 0 0 1px #BA3C28;display:inline-block;flex-shrink:0;"></span> Bottleneck Rel KA</label>
+      </div>
+      <div style="border-top:1px solid var(--color-border-subtle);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
+        <label style="font-size:12px;"><input type="checkbox" id="detourCheck" onchange="recomputeCurrent()" /> Detour Flyover</label>
+        <div id="liveCondText" class="mono" style="font-size:11px;color:var(--color-text-muted);">Deteksi jam &amp; cuaca...</div>
+        <button class="btn btn-primary" style="width:100%;padding:7px 10px;font-size:12px;" onclick="useMyLocation()">Gunakan Lokasi Saya</button>
+      </div>
     </div>
   </div>
   <div class="route-banner">
@@ -604,6 +613,18 @@ TEMPLATES: dict[str, str] = {
       map.setView([pos.coords.latitude, pos.coords.longitude], 13);
       evaluatePoint(pos.coords.latitude, pos.coords.longitude, null);
     });
+  }
+  function toggleLayerPanel(forceOpen) {
+    const body = document.getElementById('layerPanelBody');
+    const panel = document.getElementById('layerPanel');
+    const lbl = document.getElementById('layerPanelToggle');
+    const willOpen = (forceOpen !== undefined) ? forceOpen : (body.style.display === 'none');
+    body.style.display = willOpen ? 'block' : 'none';
+    lbl.innerText = willOpen ? 'Tutup' : 'Buka';
+    panel.style.width = willOpen ? '' : 'auto';
+  }
+  if (window.innerWidth <= 768 || document.body.classList.contains('mobile-mode')) {
+    toggleLayerPanel(false);
   }
   map.on('click', (e) => evaluatePoint(e.latlng.lat, e.latlng.lng, null));
   useMyLocation();
