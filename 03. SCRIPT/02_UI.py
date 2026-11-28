@@ -324,17 +324,23 @@ TEMPLATES: dict[str, str] = {
       document.body.classList.toggle('mobile-mode', isMob);
       document.getElementById('btnDesktop').classList.toggle('active', !isMob);
       document.getElementById('btnMobile').classList.toggle('active', isMob);
-      localStorage.setItem('geomedis_view_mode', mode);
+      if (typeof toggleLayerPanel === 'function') {
+        toggleLayerPanel(!isMob);
+      }
       if (typeof map !== 'undefined' && map && map.invalidateSize) {
         setTimeout(() => map.invalidateSize(), 150);
       }
     }
-    (function initViewMode() {
-      const saved = localStorage.getItem('geomedis_view_mode');
-      if (saved === 'mobile' || (!saved && window.innerWidth <= 768)) {
-        setViewMode('mobile');
+    function syncAutoViewMode() {
+      setViewMode(window.innerWidth <= 768 ? 'mobile' : 'desktop');
+    }
+    syncAutoViewMode();
+    window.addEventListener('resize', () => {
+      const wantMobile = window.innerWidth <= 768;
+      if (wantMobile !== document.body.classList.contains('mobile-mode')) {
+        setViewMode(wantMobile ? 'mobile' : 'desktop');
       }
-    })();
+    });
   </script>
   {% block scripts %}{% endblock %}
 </body>
