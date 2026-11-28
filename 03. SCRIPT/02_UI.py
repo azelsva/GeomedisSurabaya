@@ -355,7 +355,7 @@ TEMPLATES: dict[str, str] = {
   <div class="map-overlay-left" id="layerPanel">
     <div onclick="toggleLayerPanel()" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;gap:10px;">
       <h4 style="color:var(--color-deep-teal);margin:0;">Kontrol Layer</h4>
-      <span id="layerPanelToggle" class="mono" style="font-size:10.5px;font-weight:700;color:var(--color-deep-teal);background:var(--color-surface-low);padding:2px 8px;border-radius:999px;">Tutup</span>
+      <span id="layerPanelToggle" class="mono" style="font-size:12px;font-weight:700;color:var(--color-deep-teal);background:var(--color-surface-low);padding:2px 7px;border-radius:6px;line-height:1.2;">&#10005;</span>
     </div>
     <div id="layerPanelBody" style="margin-top:8px;">
       <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;margin-bottom:10px;">
@@ -620,7 +620,7 @@ TEMPLATES: dict[str, str] = {
     const lbl = document.getElementById('layerPanelToggle');
     const willOpen = (forceOpen !== undefined) ? forceOpen : (body.style.display === 'none');
     body.style.display = willOpen ? 'block' : 'none';
-    lbl.innerText = willOpen ? 'Tutup' : 'Buka';
+    lbl.innerHTML = willOpen ? '&#10005;' : '+';
     panel.style.width = willOpen ? '' : 'auto';
   }
   if (window.innerWidth <= 768 || document.body.classList.contains('mobile-mode')) {
