@@ -11,7 +11,7 @@ import os
 import socket
 import sys
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -388,7 +388,7 @@ def classify_priority(travel_minutes: float) -> tuple[str, str]:
 # 4. ROUTING JARINGAN JALAN RIIL (OSRM) & LIVE WEATHER/RUSH HOUR
 # ==============================================================================
 def detect_live_conditions(lat: float, lon: float) -> dict[str, Any]:
-    now = datetime.now()
+    now = datetime.now(timezone(timedelta(hours=7)))
     hhmm = now.hour * 60 + now.minute
     is_rush = (390 <= hhmm <= 540) or (960 <= hhmm <= 1170)
     is_rain, weather_label = False, "Cerah / Berawan"
@@ -1067,7 +1067,7 @@ def export_formal_map_pdf(
 
     # 7. Kotak Dibuat Pada + Dibuat Oleh + Dosen Pengampu
     bulan_id = ["", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
-    now = datetime.now()
+    now = datetime.now(timezone(timedelta(hours=7)))
     tgl_str = f"{now.day} {bulan_id[now.month]} {now.year}"
     y_date_bot = y - 18
     c.setFont("Helvetica-Bold", 6.8)
