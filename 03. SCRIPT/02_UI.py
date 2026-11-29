@@ -283,7 +283,7 @@ TEMPLATES: dict[str, str] = {
           <button class="sidebar-close" onclick="toggleSidebar(false)" aria-label="Tutup Menu">&#10005;</button>
         </div>
         <nav class="nav-list">
-          <a href="/peta" class="nav-item {% if active_page == 'peta' %}active{% endif %}"><span class="nav-code">01</span> Peta &amp; Rute Darurat</a>
+          <a href="/peta" class="nav-item {% if active_page == 'peta' %}active{% endif %}"><span class="nav-code">01</span> Peta &amp; Rute Layanan Kesehatan</a>
           <a href="/dashboard" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}"><span class="nav-code">02</span> Dashboard Disparity</a>
           <a href="/katalog" class="nav-item {% if active_page == 'katalog' %}active{% endif %}"><span class="nav-code">03</span> Katalog RS Kemenkes</a>
           <a href="/wms-wfs" class="nav-item {% if active_page == 'wms' %}active{% endif %}"><span class="nav-code">04</span> Layanan WMS / WFS</a>
@@ -664,7 +664,7 @@ TEMPLATES: dict[str, str] = {
           <tr>
             <td class="mono">{{ row.kode_kecamatan }}</td><td><strong>{{ row.nama_kecamatan }}</strong></td>
             <td class="mono">{{ row.luas_ha }}</td><td class="mono">{{ row.jumlah_faskes }}</td>
-            <td><span class="badge" style="background:{{ row.zone_color }};color:#fff;">{{ row.status_zona }}</span></td>
+            <td><span class="badge" style="background:{{ row.zone_color }};color:#fff;min-width:112px;text-align:center;display:inline-block;">{{ row.status_zona }}</span></td>
           </tr>
           {% endfor %}
         </tbody>
@@ -698,7 +698,7 @@ TEMPLATES: dict[str, str] = {
         <tbody id="katalogTableBody">
           {% for f in rs_features %}
           <tr data-kelas="{{ f.properties.tipe_rs }}">
-            <td class="mono">{{ f.properties.kode_rs }}</td><td><strong>{{ f.properties.nama_rs }}</strong></td>
+            <td class="mono" style="white-space:nowrap;">{{ f.properties.kode_rs }}</td><td><strong>{{ f.properties.nama_rs }}</strong></td>
             <td>{{ f.properties.tipe_rs }}</td><td>{{ f.properties.alamat }}</td>
             <td class="mono">{{ f.properties.telepon }}</td><td class="mono">{{ f.geometry.coordinates[1] }}, {{ f.geometry.coordinates[0] }}</td>
           </tr>

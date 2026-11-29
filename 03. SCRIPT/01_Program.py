@@ -1133,7 +1133,7 @@ def page_peta(request: Request):
         "jaringan_jalan": get_jalan(),
         "bottlenecks": get_bottlenecks(),
     }
-    return HTMLResponse(ui.render_page("peta.html", {"request": request, "active_page": "peta", "page_title": "Peta & Rute Darurat", "db_status": get_db_status_label(), "map_payload": payload}))
+    return HTMLResponse(ui.render_page("peta.html", {"request": request, "active_page": "peta", "page_title": "Peta & Rute Layanan Kesehatan", "db_status": get_db_status_label(), "map_payload": payload}))
 
 
 @app.get("/dashboard", response_class=HTMLResponse)

@@ -75,7 +75,7 @@ Gunakan URL dasar berikut di **QGIS Desktop**:
 ### Halaman Antarmuka
 | Path | Fungsi |
 |---|---|
-| `/peta` | Peta interaktif, kontrol layer, rute darurat OSRM & unduh peta PDF sesuai tampilan |
+| `/peta` | Peta interaktif, kontrol layer, rute layanan kesehatan OSRM & unduh peta PDF sesuai tampilan |
 | `/dashboard` | Statistik ketimpangan akses RS per kecamatan (`fn_disparity_kecamatan`) |
 | `/katalog` | Tabel 68 RS Kemenkes RI & unduh CSV |
 | `/wms-wfs` | Halaman ringkasan endpoint WMS/WFS (dengan tombol *Copy*) & sampel GeoJSON |

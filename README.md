@@ -27,8 +27,8 @@ Departemen Teknik Geomatika — FTSPK — Institut Teknologi Sepuluh Nopember (I
 │   └── 04_views_functions.sql
 ├── 03. SCRIPT/                  # Kode utama aplikasi WebGIS
 │   ├── 01_Program.py            # Backend FastAPI, koneksi PostGIS, analisis & ekspor PDF
-│   ├── 02_UI.py                 # Template HTML/CSS/JS (Leaflet.js)
-│   └── 03_Deploy.py             # Konfigurasi runner produksi/lokal
+│   └── 02_UI.py                 # Template HTML/CSS/JS (Leaflet.js)
+├── main.py                      # Entrypoint FastAPI untuk deploy Vercel
 ├── requirements.txt             # Daftar pustaka Python
 ├── PANDUAN_LAYANAN.md           # Panduan layanan WMS/WFS GeoServer, QGIS & API WebGIS
 └── README.md                    # Panduan instalasi & menjalankan aplikasi
@@ -87,7 +87,7 @@ Jika ingin mempublikasikan layanan **WMS/WFS** untuk **QGIS**, lihat panduan len
 
 ## Fitur Utama & 3 Query Analisis PostGIS
 
-1. **Peta & Rute Darurat (`/peta`):**
+1. **Peta & Rute Layanan Kesehatan (`/peta`):**
    - Klik lokasi kejadian (atau *Gunakan Lokasi Saya*) untuk mencari RS terdekat berbasis rute jaringan jalan **OSRM**, penalti perlintasan rel sebidang (*bottleneck*), serta deteksi jam sibuk & cuaca.
    - Kontrol 5 layer dengan urutan z-index terkunci + ekspor **Peta Kartografi A3 (PDF)** sesuai layer aktif, basemap, dan rute yang tampil.
 2. **Dashboard Disparity (`/dashboard`):**
