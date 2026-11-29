@@ -725,6 +725,44 @@ TEMPLATES: dict[str, str] = {
     <div class="card kpi-card" style="border-top-color:#EAB308;"><div class="kpi-label">RISIKO SEDANG (1 RS)</div><div class="kpi-value mono" style="color:#EAB308;">{{ warn_count }}</div></div>
     <div class="card kpi-card" style="border-top-color:#DC2626;"><div class="kpi-label">RISIKO TINGGI (0 RS)</div><div class="kpi-value mono" style="color:#DC2626;">{{ fatal_count }}</div></div>
   </div>
+  {% set tot_k = total_kecamatan if total_kecamatan > 0 else 1 %}
+  {% set p_safe = (safe_count * 100.0 / tot_k) %}
+  {% set p_warn = (warn_count * 100.0 / tot_k) %}
+  {% set p_fatal = (fatal_count * 100.0 / tot_k) %}
+  <div class="card">
+    <h3 style="color:var(--color-deep-teal);margin-bottom:14px;">Statistik Persentase Zonasi Kecamatan</h3>
+    <div style="display:flex;align-items:center;gap:28px;flex-wrap:wrap;">
+      <div style="position:relative;width:168px;height:168px;border-radius:50%;flex-shrink:0;background:conic-gradient(#16A34A 0% {{ '%.2f'|format(p_safe) }}%, #EAB308 {{ '%.2f'|format(p_safe) }}% {{ '%.2f'|format(p_safe + p_warn) }}%, #DC2626 {{ '%.2f'|format(p_safe + p_warn) }}% 100%);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(25,90,95,0.12);">
+        <div style="width:104px;height:104px;border-radius:50%;background:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">
+          <div class="mono" style="font-size:22px;font-weight:700;color:var(--color-deep-teal);line-height:1;">{{ total_kecamatan }}</div>
+          <div style="font-size:11px;color:var(--color-text-muted);margin-top:2px;">Kecamatan</div>
+        </div>
+      </div>
+      <div style="flex:1;min-width:230px;display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+            <span style="display:inline-flex;align-items:center;gap:7px;font-weight:600;"><span style="width:10px;height:10px;border-radius:50%;background:#16A34A;display:inline-block;"></span> Aman (&ge;2 RS)</span>
+            <span class="mono" style="font-weight:700;color:#16A34A;">{{ safe_count }} kec ({{ '%.1f'|format(p_safe) }}%)</span>
+          </div>
+          <div style="height:8px;background:var(--color-surface-low);border-radius:999px;overflow:hidden;"><div style="height:100%;width:{{ '%.2f'|format(p_safe) }}%;background:#16A34A;border-radius:999px;"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+            <span style="display:inline-flex;align-items:center;gap:7px;font-weight:600;"><span style="width:10px;height:10px;border-radius:50%;background:#EAB308;display:inline-block;"></span> Risiko Sedang (1 RS)</span>
+            <span class="mono" style="font-weight:700;color:#CA8A04;">{{ warn_count }} kec ({{ '%.1f'|format(p_warn) }}%)</span>
+          </div>
+          <div style="height:8px;background:var(--color-surface-low);border-radius:999px;overflow:hidden;"><div style="height:100%;width:{{ '%.2f'|format(p_warn) }}%;background:#EAB308;border-radius:999px;"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+            <span style="display:inline-flex;align-items:center;gap:7px;font-weight:600;"><span style="width:10px;height:10px;border-radius:50%;background:#DC2626;display:inline-block;"></span> Risiko Tinggi (0 RS)</span>
+            <span class="mono" style="font-weight:700;color:#DC2626;">{{ fatal_count }} kec ({{ '%.1f'|format(p_fatal) }}%)</span>
+          </div>
+          <div style="height:8px;background:var(--color-surface-low);border-radius:999px;overflow:hidden;"><div style="height:100%;width:{{ '%.2f'|format(p_fatal) }}%;background:#DC2626;border-radius:999px;"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="card">
     <h3 style="color:var(--color-deep-teal);margin-bottom:12px;">Sebaran Rumah Sakit per Kecamatan</h3>
     <div class="table-wrap">

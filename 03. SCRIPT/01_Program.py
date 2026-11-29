@@ -72,7 +72,7 @@ def get_pg_connection(password_override: str | None = None):
             user=os.getenv("PGUSER", "postgres"),
             password=pwd,
             dbname=os.getenv("PGDATABASE", "geomedis_surabaya"),
-            connect_timeout=2,
+            connect_timeout=5,
         )
     except Exception:
         return None
@@ -147,6 +147,7 @@ def get_bottlenecks() -> list[dict[str, Any]]:
 def import_ke_postgis() -> None:
     """Membuat database & mengimpor seluruh data 01. DATA ke PostgreSQL/PostGIS (EPSG:32749)."""
     import psycopg2  # type: ignore
+    from psycopg2.extras import execute_values  # type: ignore
 
     host = os.getenv("PGHOST", "localhost")
     port = os.getenv("PGPORT", "5432")
@@ -185,48 +186,76 @@ def import_ke_postgis() -> None:
             cur.execute("DROP FUNCTION IF EXISTS fn_disparity_kecamatan();")
             for sql_file in ("01_aktivasi_postgis.sql", "02_tabel_dan_indeks.sql", "04_views_functions.sql"):
                 cur.execute((sql_dir / sql_file).read_text(encoding="utf-8"))
-            for feat in load_json_data("wilayah_kecamatan.geojson").get("features", []):
-                props = feat.get("properties", {})
-                nama = props.get("nama_kecamatan", "")
-                kode_kec = props.get("kode_kecamatan", "")
-                cur.execute(
-                    "INSERT INTO wilayah_kecamatan (kode_kecamatan, nama_kecamatan, geom) VALUES (%s, %s, ST_Multi(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 32749))) ON CONFLICT (nama_kecamatan) DO UPDATE SET kode_kecamatan = EXCLUDED.kode_kecamatan;",
-                    (kode_kec, nama, json.dumps(feat["geometry"])),
+            print("[1/4] Mengimpor wilayah_kecamatan...")
+            kec_rows = [
+                (
+                    feat.get("properties", {}).get("kode_kecamatan", ""),
+                    feat.get("properties", {}).get("nama_kecamatan", ""),
+                    json.dumps(feat["geometry"]),
                 )
-            for feat in load_json_data("rumah_sakit.geojson").get("features", []):
-                p = feat["properties"]
-                cur.execute(
-                    "INSERT INTO rumah_sakit (kode_rs, nama_rs, tipe_rs, alamat, telepon, geom) VALUES (%s, %s, %s, %s, %s, ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 32749)) ON CONFLICT (kode_rs) DO NOTHING;",
-                    (p.get("kode_rs"), p.get("nama_rs"), p.get("tipe_rs"), p.get("alamat"), p.get("telepon"), json.dumps(feat["geometry"])),
+                for feat in load_json_data("wilayah_kecamatan.geojson").get("features", [])
+            ]
+            execute_values(
+                cur,
+                "INSERT INTO wilayah_kecamatan (kode_kecamatan, nama_kecamatan, geom) VALUES %s ON CONFLICT (nama_kecamatan) DO UPDATE SET kode_kecamatan = EXCLUDED.kode_kecamatan;",
+                kec_rows,
+                template="(%s, %s, ST_Multi(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 32749)))",
+                page_size=100,
+            )
+
+            print("[2/4] Mengimpor rumah_sakit...")
+            rs_rows = [
+                (
+                    feat["properties"].get("kode_rs"),
+                    feat["properties"].get("nama_rs"),
+                    feat["properties"].get("tipe_rs"),
+                    feat["properties"].get("alamat"),
+                    feat["properties"].get("telepon"),
+                    json.dumps(feat["geometry"]),
                 )
-            for b in load_json_data("bottleneck_rel_ka.json"):
-                cur.execute(
-                    "INSERT INTO titik_bottleneck (kode_bottleneck, nama_lokasi, kecamatan, delay_menit, geom) VALUES (%s, %s, %s, %s, ST_Transform(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 32749)) ON CONFLICT (kode_bottleneck) DO NOTHING;",
-                    (b["kode"], b["nama"], b.get("kecamatan", ""), b["delay_menit"], b["lon"], b["lat"]),
-                )
+                for feat in load_json_data("rumah_sakit.geojson").get("features", [])
+            ]
+            execute_values(
+                cur,
+                "INSERT INTO rumah_sakit (kode_rs, nama_rs, tipe_rs, alamat, telepon, geom) VALUES %s ON CONFLICT (kode_rs) DO NOTHING;",
+                rs_rows,
+                template="(%s, %s, %s, %s, %s, ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 32749))",
+                page_size=100,
+            )
+
+            print("[3/4] Mengimpor titik_bottleneck...")
+            bn_rows = [
+                (b["kode"], b["nama"], b.get("kecamatan", ""), b["delay_menit"], b["lon"], b["lat"])
+                for b in load_json_data("bottleneck_rel_ka.json")
+            ]
+            execute_values(
+                cur,
+                "INSERT INTO titik_bottleneck (kode_bottleneck, nama_lokasi, kecamatan, delay_menit, geom) VALUES %s ON CONFLICT (kode_bottleneck) DO NOTHING;",
+                bn_rows,
+                template="(%s, %s, %s, %s, ST_Transform(ST_SetSRID(ST_MakePoint(%s, %s), 4326), 32749))",
+                page_size=200,
+            )
+
             cur.execute("SELECT COUNT(*) FROM jaringan_jalan;")
             if cur.fetchone()[0] == 0:
-                jalan_features = load_json_data("jaringan_jalan_utama.geojson").get("features", [])
-                for feat in jalan_features:
-                    p = feat.get("properties", {})
-                    cur.execute(
-                        """
-                        INSERT INTO jaringan_jalan (nama_jalan, kelas_jalan, panjang_m, geom)
-                        SELECT %s, %s,
-                               CASE WHEN %s > 0 THEN %s ELSE ST_Length(g) END,
-                               g
-                        FROM (
-                            SELECT ST_Multi(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 32749)) AS g
-                        ) sub;
-                        """,
-                        (
-                            p.get("nama_jalan") or "",
-                            p.get("kelas_jalan") or "Jalan Lokal",
-                            float(p.get("panjang_m") or 0.0),
-                            float(p.get("panjang_m") or 0.0),
-                            json.dumps(feat["geometry"]),
-                        ),
+                print("[4/4] Mengimpor jaringan_jalan (batch)...")
+                jalan_rows = [
+                    (
+                        feat.get("properties", {}).get("nama_jalan") or "",
+                        feat.get("properties", {}).get("kelas_jalan") or "Jalan Lokal",
+                        float(feat.get("properties", {}).get("panjang_m") or 0.0),
+                        json.dumps(feat["geometry"]),
                     )
+                    for feat in load_json_data("jaringan_jalan_utama.geojson").get("features", [])
+                ]
+                execute_values(
+                    cur,
+                    "INSERT INTO jaringan_jalan (nama_jalan, kelas_jalan, panjang_m, geom) VALUES %s;",
+                    jalan_rows,
+                    template="(%s, %s, %s, ST_Multi(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 32749)))",
+                    page_size=500,
+                )
+                cur.execute("UPDATE jaringan_jalan SET panjang_m = ST_Length(geom) WHERE panjang_m = 0;")
             cur.execute("ANALYZE;")
     conn.close()
     print("[OK] Impor data ke PostgreSQL/PostGIS (EPSG:32749) selesai.")
