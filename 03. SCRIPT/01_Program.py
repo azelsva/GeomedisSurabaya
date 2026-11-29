@@ -10,6 +10,7 @@ import math
 import os
 import socket
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -78,12 +79,27 @@ def get_pg_connection(password_override: str | None = None):
         return None
 
 
+_PG_TTL_CACHE: dict[str, tuple[float, Any]] = {}
+
+
+def _ttl_cache(key: str, ttl_s: float, fn):
+    now = time.monotonic()
+    hit = _PG_TTL_CACHE.get(key)
+    if hit is not None and (now - hit[0]) < ttl_s:
+        return hit[1]
+    val = fn()
+    _PG_TTL_CACHE[key] = (now, val)
+    return val
+
+
 def get_db_status_label() -> str:
-    conn = get_pg_connection()
-    if conn is not None:
-        conn.close()
-        return "PostGIS Aktif (EPSG:32749)"
-    return "Kemenkes RI & BIG"
+    def _check() -> str:
+        conn = get_pg_connection()
+        if conn is not None:
+            conn.close()
+            return "PostGIS Aktif (EPSG:32749)"
+        return "Kemenkes RI & BIG"
+    return _ttl_cache("db_status", 60.0, _check)
 
 
 @lru_cache(maxsize=8)
@@ -96,33 +112,37 @@ def load_json_data(filename: str) -> Any:
 
 
 def get_kecamatan() -> dict[str, Any]:
-    conn = get_pg_connection()
-    if conn is not None:
-        try:
-            with conn.cursor() as cur:
-                cur.execute("SELECT kode_kecamatan, nama_kecamatan, ST_AsGeoJSON(ST_Transform(geom, 4326)) FROM wilayah_kecamatan;")
-                rows = cur.fetchall()
-            conn.close()
-            if rows:
-                return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kode_kecamatan": r[0], "nama_kecamatan": r[1]}, "geometry": json.loads(r[2])} for r in rows]}
-        except Exception:
-            conn.close()
-    return load_json_data("wilayah_kecamatan.geojson")
+    def _load() -> dict[str, Any]:
+        conn = get_pg_connection()
+        if conn is not None:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT kode_kecamatan, nama_kecamatan, ST_AsGeoJSON(ST_Transform(geom, 4326)) FROM wilayah_kecamatan;")
+                    rows = cur.fetchall()
+                conn.close()
+                if rows:
+                    return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kode_kecamatan": r[0], "nama_kecamatan": r[1]}, "geometry": json.loads(r[2])} for r in rows]}
+            except Exception:
+                conn.close()
+        return load_json_data("wilayah_kecamatan.geojson")
+    return _ttl_cache("kecamatan", 300.0, _load)
 
 
 def get_rumah_sakit() -> dict[str, Any]:
-    conn = get_pg_connection()
-    if conn is not None:
-        try:
-            with conn.cursor() as cur:
-                cur.execute("SELECT kode_rs, nama_rs, tipe_rs, alamat, telepon, ST_AsGeoJSON(ST_Transform(geom, 4326)) FROM rumah_sakit ORDER BY kode_rs;")
-                rows = cur.fetchall()
-            conn.close()
-            if rows:
-                return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kode_rs": r[0], "nama_rs": r[1], "tipe_rs": r[2], "alamat": r[3], "telepon": r[4]}, "geometry": json.loads(r[5])} for r in rows]}
-        except Exception:
-            conn.close()
-    return load_json_data("rumah_sakit.geojson")
+    def _load() -> dict[str, Any]:
+        conn = get_pg_connection()
+        if conn is not None:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT kode_rs, nama_rs, tipe_rs, alamat, telepon, ST_AsGeoJSON(ST_Transform(geom, 4326)) FROM rumah_sakit ORDER BY kode_rs;")
+                    rows = cur.fetchall()
+                conn.close()
+                if rows:
+                    return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kode_rs": r[0], "nama_rs": r[1], "tipe_rs": r[2], "alamat": r[3], "telepon": r[4]}, "geometry": json.loads(r[5])} for r in rows]}
+            except Exception:
+                conn.close()
+        return load_json_data("rumah_sakit.geojson")
+    return _ttl_cache("rumah_sakit", 300.0, _load)
 
 
 def get_jalan() -> dict[str, Any]:
@@ -130,18 +150,20 @@ def get_jalan() -> dict[str, Any]:
 
 
 def get_bottlenecks() -> list[dict[str, Any]]:
-    conn = get_pg_connection()
-    if conn is not None:
-        try:
-            with conn.cursor() as cur:
-                cur.execute("SELECT kode_bottleneck, nama_lokasi, kecamatan, delay_menit, ST_Y(ST_Transform(geom, 4326)), ST_X(ST_Transform(geom, 4326)) FROM titik_bottleneck ORDER BY kode_bottleneck;")
-                rows = cur.fetchall()
-            conn.close()
-            if rows:
-                return [{"kode": r[0], "nama": r[1], "kecamatan": r[2], "delay_menit": r[3], "lat": r[4], "lon": r[5]} for r in rows]
-        except Exception:
-            conn.close()
-    return load_json_data("bottleneck_rel_ka.json")
+    def _load() -> list[dict[str, Any]]:
+        conn = get_pg_connection()
+        if conn is not None:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT kode_bottleneck, nama_lokasi, kecamatan, delay_menit, ST_Y(ST_Transform(geom, 4326)), ST_X(ST_Transform(geom, 4326)) FROM titik_bottleneck ORDER BY kode_bottleneck;")
+                    rows = cur.fetchall()
+                conn.close()
+                if rows:
+                    return [{"kode": r[0], "nama": r[1], "kecamatan": r[2], "delay_menit": r[3], "lat": r[4], "lon": r[5]} for r in rows]
+            except Exception:
+                conn.close()
+        return load_json_data("bottleneck_rel_ka.json")
+    return _ttl_cache("bottlenecks", 300.0, _load)
 
 
 def import_ke_postgis() -> None:
@@ -310,28 +332,30 @@ def point_in_geometry(lon: float, lat: float, geom: dict[str, Any]) -> bool:
 
 
 def compute_spatial_disparity() -> list[dict[str, Any]]:
-    conn = get_pg_connection()
-    if conn is not None:
-        try:
-            with conn.cursor() as cur:
-                cur.execute("SELECT kode_kecamatan, nama_kecamatan, luas_ha, jumlah_faskes, status_zona, zone_color FROM fn_disparity_kecamatan();")
-                rows = cur.fetchall()
-            conn.close()
-            if rows:
-                return [{"kode_kecamatan": r[0] or "-", "nama_kecamatan": r[1], "luas_ha": float(r[2]), "jumlah_faskes": int(r[3]), "status_zona": r[4], "zone_color": r[5]} for r in rows]
-        except Exception:
-            conn.close()
+    def _compute() -> list[dict[str, Any]]:
+        conn = get_pg_connection()
+        if conn is not None:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT kode_kecamatan, nama_kecamatan, luas_ha, jumlah_faskes, status_zona, zone_color FROM fn_disparity_kecamatan();")
+                    rows = cur.fetchall()
+                conn.close()
+                if rows:
+                    return [{"kode_kecamatan": r[0] or "-", "nama_kecamatan": r[1], "luas_ha": float(r[2]), "jumlah_faskes": int(r[3]), "status_zona": r[4], "zone_color": r[5]} for r in rows]
+            except Exception:
+                conn.close()
 
-    rs_features = get_rumah_sakit().get("features", [])
-    results = []
-    for kf in get_kecamatan().get("features", []):
-        kprops, kgeom = kf.get("properties", {}), kf.get("geometry")
-        nama = kprops.get("nama_kecamatan", "Unknown")
-        count = sum(1 for rf in rs_features if len(rf.get("geometry", {}).get("coordinates", [])) >= 2 and point_in_geometry(rf["geometry"]["coordinates"][0], rf["geometry"]["coordinates"][1], kgeom))
-        status, zcol = ("Aman", "#16A34A") if count >= 2 else (("Risiko Sedang", "#EAB308") if count == 1 else ("Risiko Tinggi", "#DC2626"))
-        results.append({"kode_kecamatan": kprops.get("kode_kecamatan", "-"), "nama_kecamatan": nama, "luas_ha": compute_geometry_area_ha(kgeom), "jumlah_faskes": count, "status_zona": status, "zone_color": zcol})
-    results.sort(key=lambda x: (x["jumlah_faskes"], x["nama_kecamatan"]))
-    return results
+        rs_features = get_rumah_sakit().get("features", [])
+        results = []
+        for kf in get_kecamatan().get("features", []):
+            kprops, kgeom = kf.get("properties", {}), kf.get("geometry")
+            nama = kprops.get("nama_kecamatan", "Unknown")
+            count = sum(1 for rf in rs_features if len(rf.get("geometry", {}).get("coordinates", [])) >= 2 and point_in_geometry(rf["geometry"]["coordinates"][0], rf["geometry"]["coordinates"][1], kgeom))
+            status, zcol = ("Aman", "#16A34A") if count >= 2 else (("Risiko Sedang", "#EAB308") if count == 1 else ("Risiko Tinggi", "#DC2626"))
+            results.append({"kode_kecamatan": kprops.get("kode_kecamatan", "-"), "nama_kecamatan": nama, "luas_ha": compute_geometry_area_ha(kgeom), "jumlah_faskes": count, "status_zona": status, "zone_color": zcol})
+        results.sort(key=lambda x: (x["jumlah_faskes"], x["nama_kecamatan"]))
+        return results
+    return _ttl_cache("disparity", 300.0, _compute)
 
 
 def query_rs_dalam_radius(lat: float, lon: float, radius_m: float = 5000.0) -> list[dict[str, Any]]:
