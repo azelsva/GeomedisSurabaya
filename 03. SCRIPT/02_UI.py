@@ -252,6 +252,39 @@ tbody tr:nth-child(even) { background: var(--color-surface-low); }
   .bm-btn { padding: 5px 10px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
   .map-overlay-left { top: 58px; left: 10px; width: 205px; padding: 10px; font-size: 11px; }
 }
+
+#splashLoader {
+  position: fixed; inset: 0; z-index: 9999;
+  background: radial-gradient(circle at center, #1E6D73 0%, #14363A 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; color: #FFFFFF; transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+#splashLoader.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash-ring-wrap {
+  position: relative; width: 116px; height: 116px;
+  display: flex; align-items: center; justify-content: center;
+}
+.splash-ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 3px solid rgba(148, 207, 213, 0.22);
+  border-top-color: #94CFD5; border-right-color: #FFFFFF;
+  animation: splashSpin 1.15s linear infinite;
+}
+.splash-logo {
+  width: 72px; height: 72px; object-fit: contain; border-radius: 14px;
+  animation: splashPulse 1.8s ease-in-out infinite;
+}
+.splash-bar-track {
+  width: 220px; height: 6px; border-radius: 999px;
+  background: rgba(255,255,255,0.16); overflow: hidden;
+}
+.splash-bar-fill {
+  height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, #94CFD5, #FFFFFF);
+  transition: width 0.25s ease;
+}
+@keyframes splashSpin { to { transform: rotate(360deg); } }
+@keyframes splashPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 """
 
 TEMPLATES: dict[str, str] = {
@@ -268,6 +301,44 @@ TEMPLATES: dict[str, str] = {
   {% block head_extra %}{% endblock %}
 </head>
 <body>
+  <div id="splashLoader">
+    <div class="splash-ring-wrap">
+      <div class="splash-ring"></div>
+      <img src="/static/Logo.png" alt="Logo GeoMedis" class="splash-logo" />
+    </div>
+    <div style="text-align:center;">
+      <div style="font-size:20px;font-weight:700;letter-spacing:0.3px;">GeoMedis Surabaya</div>
+      <div id="splashStatus" class="mono" style="font-size:11.5px;color:#94CFD5;margin-top:4px;">Memuat data spasial &amp; peta...</div>
+    </div>
+    <div class="splash-bar-track"><div id="splashBar" class="splash-bar-fill"></div></div>
+  </div>
+  <script>
+    (function initSplash() {
+      const el = document.getElementById('splashLoader');
+      const bar = document.getElementById('splashBar');
+      if (sessionStorage.getItem('geomedis_splash_shown')) {
+        el.style.display = 'none';
+        return;
+      }
+      let pct = 15;
+      bar.style.width = pct + '%';
+      const minDone = new Promise(r => setTimeout(r, 2600));
+      const pageDone = (document.readyState === 'complete')
+        ? Promise.resolve()
+        : new Promise(r => window.addEventListener('load', r, { once: true }));
+      const maxWait = new Promise(r => setTimeout(r, 6500));
+      const timer = setInterval(() => {
+        pct = Math.min(92, pct + 11);
+        bar.style.width = pct + '%';
+      }, 320);
+      Promise.race([Promise.all([minDone, pageDone]), maxWait]).then(() => {
+        clearInterval(timer);
+        bar.style.width = '100%';
+        sessionStorage.setItem('geomedis_splash_shown', '1');
+        setTimeout(() => el.classList.add('hide'), 280);
+      });
+    })();
+  </script>
   <div class="app-shell">
     <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
     <aside class="sidebar" id="sidebar">
