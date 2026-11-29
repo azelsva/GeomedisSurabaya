@@ -100,11 +100,11 @@ def get_kecamatan() -> dict[str, Any]:
     if conn is not None:
         try:
             with conn.cursor() as cur:
-                cur.execute("SELECT kode_pos, nama_kecamatan, ST_AsGeoJSON(ST_Transform(geom, 4326)) FROM wilayah_kecamatan;")
+                cur.execute("SELECT kode_kecamatan, nama_kecamatan, ST_AsGeoJSON(ST_Transform(geom, 4326)) FROM wilayah_kecamatan;")
                 rows = cur.fetchall()
             conn.close()
             if rows:
-                return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kode_pos": r[0], "nama_kecamatan": r[1]}, "geometry": json.loads(r[2])} for r in rows]}
+                return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kode_kecamatan": r[0], "nama_kecamatan": r[1]}, "geometry": json.loads(r[2])} for r in rows]}
         except Exception:
             conn.close()
     return load_json_data("wilayah_kecamatan.geojson")
@@ -173,13 +173,25 @@ def import_ke_postgis() -> None:
     sql_dir = ROOT_DIR / "02. SQL"
     with conn:
         with conn.cursor() as cur:
+            cur.execute("""
+                DO $$
+                BEGIN
+                    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'wilayah_kecamatan' AND column_name = 'kode_pos')
+                       AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'wilayah_kecamatan' AND column_name = 'kode_kecamatan') THEN
+                        ALTER TABLE wilayah_kecamatan RENAME COLUMN kode_pos TO kode_kecamatan;
+                    END IF;
+                END $$;
+            """)
+            cur.execute("DROP FUNCTION IF EXISTS fn_disparity_kecamatan();")
             for sql_file in ("01_aktivasi_postgis.sql", "02_tabel_dan_indeks.sql", "04_views_functions.sql"):
                 cur.execute((sql_dir / sql_file).read_text(encoding="utf-8"))
             for feat in load_json_data("wilayah_kecamatan.geojson").get("features", []):
-                nama = feat["properties"].get("nama_kecamatan", "")
+                props = feat.get("properties", {})
+                nama = props.get("nama_kecamatan", "")
+                kode_kec = props.get("kode_kecamatan", "")
                 cur.execute(
-                    "INSERT INTO wilayah_kecamatan (kode_pos, nama_kecamatan, geom) VALUES (%s, %s, ST_Multi(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 32749))) ON CONFLICT (nama_kecamatan) DO NOTHING;",
-                    (KODE_POS_KECAMATAN.get(nama, ""), nama, json.dumps(feat["geometry"])),
+                    "INSERT INTO wilayah_kecamatan (kode_kecamatan, nama_kecamatan, geom) VALUES (%s, %s, ST_Multi(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 32749))) ON CONFLICT (nama_kecamatan) DO UPDATE SET kode_kecamatan = EXCLUDED.kode_kecamatan;",
+                    (kode_kec, nama, json.dumps(feat["geometry"])),
                 )
             for feat in load_json_data("rumah_sakit.geojson").get("features", []):
                 p = feat["properties"]
@@ -273,7 +285,7 @@ def compute_spatial_disparity() -> list[dict[str, Any]]:
     if conn is not None:
         try:
             with conn.cursor() as cur:
-                cur.execute("SELECT kode_pos, nama_kecamatan, luas_ha, jumlah_faskes, status_zona, zone_color FROM fn_disparity_kecamatan();")
+                cur.execute("SELECT kode_kecamatan, nama_kecamatan, luas_ha, jumlah_faskes, status_zona, zone_color FROM fn_disparity_kecamatan();")
                 rows = cur.fetchall()
             conn.close()
             if rows:
@@ -287,8 +299,8 @@ def compute_spatial_disparity() -> list[dict[str, Any]]:
         kprops, kgeom = kf.get("properties", {}), kf.get("geometry")
         nama = kprops.get("nama_kecamatan", "Unknown")
         count = sum(1 for rf in rs_features if len(rf.get("geometry", {}).get("coordinates", [])) >= 2 and point_in_geometry(rf["geometry"]["coordinates"][0], rf["geometry"]["coordinates"][1], kgeom))
-        status, zcol = ("Prioritas Aman", "#16A34A") if count >= 2 else (("Buffer Sedang", "#EAB308") if count == 1 else ("Risiko Tinggi", "#DC2626"))
-        results.append({"kode_kecamatan": KODE_POS_KECAMATAN.get(nama, "-"), "nama_kecamatan": nama, "luas_ha": compute_geometry_area_ha(kgeom), "jumlah_faskes": count, "status_zona": status, "zone_color": zcol})
+        status, zcol = ("Aman", "#16A34A") if count >= 2 else (("Risiko Sedang", "#EAB308") if count == 1 else ("Risiko Tinggi", "#DC2626"))
+        results.append({"kode_kecamatan": kprops.get("kode_kecamatan", "-"), "nama_kecamatan": nama, "luas_ha": compute_geometry_area_ha(kgeom), "jumlah_faskes": count, "status_zona": status, "zone_color": zcol})
     results.sort(key=lambda x: (x["jumlah_faskes"], x["nama_kecamatan"]))
     return results
 
@@ -900,8 +912,8 @@ def export_formal_map_pdf(
     c.setFont("Helvetica-Bold", 6.8)
     c.drawString(sx0 + 10, y - 31, "Zonasi Risiko Kecamatan")
     leg_zones = [
-        ("#16A34A", "Prioritas Aman (>= 2 RS)"),
-        ("#EAB308", "Buffer Sedang (1 RS)"),
+        ("#16A34A", "Aman (>= 2 RS)"),
+        ("#EAB308", "Risiko Sedang (1 RS)"),
         ("#DC2626", "Risiko Tinggi (0 RS)"),
     ]
     ly = y - 44
@@ -1130,8 +1142,8 @@ def page_dashboard(request: Request):
     return HTMLResponse(ui.render_page("dashboard.html", {
         "request": request, "active_page": "dashboard", "page_title": "Dashboard Disparity", "db_status": get_db_status_label(),
         "disparity_rows": rows, "total_kecamatan": len(rows), "total_rs": len(get_rumah_sakit().get("features", [])),
-        "safe_count": sum(1 for r in rows if r["status_zona"] == "Prioritas Aman"),
-        "warn_count": sum(1 for r in rows if r["status_zona"] == "Buffer Sedang"),
+        "safe_count": sum(1 for r in rows if r["status_zona"] == "Aman"),
+        "warn_count": sum(1 for r in rows if r["status_zona"] == "Risiko Sedang"),
         "fatal_count": sum(1 for r in rows if r["status_zona"] == "Risiko Tinggi"),
     }))
 
@@ -1187,7 +1199,7 @@ def page_tentang(request: Request):
             "download_url": "/api/export/dataset/jaringan_jalan",
         },
     ]
-    return HTMLResponse(ui.render_page("tentang.html", {"request": request, "active_page": "tentang", "page_title": "Tentang & Metadata", "db_status": get_db_status_label(), "dataset_metadata": dataset_metadata}))
+    return HTMLResponse(ui.render_page("tentang.html", {"request": request, "active_page": "tentang", "page_title": "Tentang", "db_status": get_db_status_label(), "dataset_metadata": dataset_metadata}))
 
 
 @app.get("/api/health")

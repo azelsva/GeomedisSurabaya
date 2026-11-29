@@ -7,7 +7,7 @@
 -- 1. Tabel Wilayah Kecamatan (31 Kecamatan Kota Surabaya)
 CREATE TABLE IF NOT EXISTS wilayah_kecamatan (
     id SERIAL PRIMARY KEY,
-    kode_pos VARCHAR(32),
+    kode_kecamatan VARCHAR(32),
     nama_kecamatan VARCHAR(120) NOT NULL UNIQUE,
     kota VARCHAR(80) DEFAULT 'Kota Surabaya',
     provinsi VARCHAR(80) DEFAULT 'Jawa Timur',

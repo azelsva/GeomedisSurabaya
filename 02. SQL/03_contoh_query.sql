@@ -5,14 +5,14 @@
 
 -- 1. Hitung Luas Kecamatan (Ha) & Jumlah RS per Kecamatan (ST_Intersects + ST_Area)
 SELECT
-    k.kode_pos,
+    k.kode_kecamatan,
     k.nama_kecamatan,
     ROUND((ST_Area(k.geom) / 10000.0)::numeric, 2) AS luas_ha,
     COUNT(r.id) AS jumlah_faskes
 FROM wilayah_kecamatan k
 LEFT JOIN rumah_sakit r
     ON ST_Intersects(k.geom, r.geom)
-GROUP BY k.id, k.kode_pos, k.nama_kecamatan
+GROUP BY k.id, k.kode_kecamatan, k.nama_kecamatan
 ORDER BY jumlah_faskes ASC, k.nama_kecamatan ASC;
 
 -- 2. Cari Rumah Sakit dalam Radius 5000 m dari Titik Kejadian (ST_DWithin + GiST)

@@ -287,7 +287,7 @@ TEMPLATES: dict[str, str] = {
           <a href="/dashboard" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}"><span class="nav-code">02</span> Dashboard Disparity</a>
           <a href="/katalog" class="nav-item {% if active_page == 'katalog' %}active{% endif %}"><span class="nav-code">03</span> Katalog RS Kemenkes</a>
           <a href="/wms-wfs" class="nav-item {% if active_page == 'wms' %}active{% endif %}"><span class="nav-code">04</span> Layanan WMS / WFS</a>
-          <a href="/tentang" class="nav-item {% if active_page == 'tentang' %}active{% endif %}"><span class="nav-code">05</span> Tentang &amp; SDGs</a>
+          <a href="/tentang" class="nav-item {% if active_page == 'tentang' %}active{% endif %}"><span class="nav-code">05</span> Tentang</a>
         </nav>
       </div>
     </aside>
@@ -651,14 +651,14 @@ TEMPLATES: dict[str, str] = {
   <div class="grid-4">
     <div class="card kpi-card"><div class="kpi-label">TOTAL RS KEMENKES</div><div class="kpi-value mono">{{ total_rs }}</div></div>
     <div class="card kpi-card" style="border-top-color:#16A34A;"><div class="kpi-label">KECAMATAN AMAN (&ge;2 RS)</div><div class="kpi-value mono" style="color:#16A34A;">{{ safe_count }}</div></div>
-    <div class="card kpi-card" style="border-top-color:#EAB308;"><div class="kpi-label">BUFFER SEDANG (1 RS)</div><div class="kpi-value mono" style="color:#EAB308;">{{ warn_count }}</div></div>
+    <div class="card kpi-card" style="border-top-color:#EAB308;"><div class="kpi-label">RISIKO SEDANG (1 RS)</div><div class="kpi-value mono" style="color:#EAB308;">{{ warn_count }}</div></div>
     <div class="card kpi-card" style="border-top-color:#DC2626;"><div class="kpi-label">RISIKO TINGGI (0 RS)</div><div class="kpi-value mono" style="color:#DC2626;">{{ fatal_count }}</div></div>
   </div>
   <div class="card">
     <h3 style="color:var(--color-deep-teal);margin-bottom:12px;">Sebaran Rumah Sakit per Kecamatan</h3>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>KODE POS</th><th>KECAMATAN</th><th>LUAS (HA)</th><th>JUMLAH RS</th><th>STATUS</th></tr></thead>
+        <thead><tr><th>KODE KECAMATAN</th><th>KECAMATAN</th><th>LUAS (HA)</th><th>JUMLAH RS</th><th>STATUS</th></tr></thead>
         <tbody>
           {% for row in disparity_rows %}
           <tr>
@@ -678,16 +678,26 @@ TEMPLATES: dict[str, str] = {
 {% block content %}
 <div class="content">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-    <span class="badge badge-safe">{{ rs_features | length }} Rumah Sakit (Data Kemenkes RI)</span>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span id="katalogCountBadge" class="badge badge-safe">{{ rs_features | length }} Rumah Sakit (Data Kemenkes RI)</span>
+      <select id="kelasFilter" onchange="filterKatalogKelas()" style="padding:7px 12px;border-radius:8px;border:1px solid var(--color-border-strong);font-size:12px;font-weight:600;color:var(--color-deep-teal);background:#FFFFFF;cursor:pointer;">
+        <option value="ALL">Semua Kelas (All)</option>
+        <option value="Kelas A">Kelas A</option>
+        <option value="Kelas B">Kelas B</option>
+        <option value="Kelas C">Kelas C</option>
+        <option value="Kelas D">Kelas D</option>
+        <option value="Kelas Non Kelas">Non Kelas</option>
+      </select>
+    </div>
     <a href="/api/export/rs-csv" class="btn btn-inst">Unduh CSV</a>
   </div>
   <div class="card">
     <div class="table-wrap">
       <table>
         <thead><tr><th>KODE</th><th>NAMA RUMAH SAKIT</th><th>KELAS / JENIS</th><th>ALAMAT</th><th>TELEPON</th><th>KOORDINAT</th></tr></thead>
-        <tbody>
+        <tbody id="katalogTableBody">
           {% for f in rs_features %}
-          <tr>
+          <tr data-kelas="{{ f.properties.tipe_rs }}">
             <td class="mono">{{ f.properties.kode_rs }}</td><td><strong>{{ f.properties.nama_rs }}</strong></td>
             <td>{{ f.properties.tipe_rs }}</td><td>{{ f.properties.alamat }}</td>
             <td class="mono">{{ f.properties.telepon }}</td><td class="mono">{{ f.geometry.coordinates[1] }}, {{ f.geometry.coordinates[0] }}</td>
@@ -698,6 +708,22 @@ TEMPLATES: dict[str, str] = {
     </div>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  function filterKatalogKelas() {
+    const val = document.getElementById('kelasFilter').value;
+    const rows = document.querySelectorAll('#katalogTableBody tr');
+    let shown = 0;
+    rows.forEach(tr => {
+      const k = tr.getAttribute('data-kelas') || '';
+      const ok = (val === 'ALL') || k.startsWith(val);
+      tr.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    document.getElementById('katalogCountBadge').innerText = `${shown} Rumah Sakit (Data Kemenkes RI)`;
+  }
+</script>
 {% endblock %}""",
 
     "wms_wfs.html": """{% extends "base.html" %}

@@ -6,7 +6,7 @@
 -- Pertanyaan 1: Kecamatan mana yang mengalami ketimpangan akses Rumah Sakit?
 CREATE OR REPLACE FUNCTION fn_disparity_kecamatan()
 RETURNS TABLE (
-    kode_pos VARCHAR,
+    kode_kecamatan VARCHAR,
     nama_kecamatan VARCHAR,
     luas_ha DOUBLE PRECISION,
     jumlah_faskes BIGINT,
@@ -15,13 +15,13 @@ RETURNS TABLE (
 )
 LANGUAGE sql STABLE AS $$
     SELECT
-        k.kode_pos,
+        k.kode_kecamatan,
         k.nama_kecamatan,
         ROUND((ST_Area(k.geom) / 10000.0)::numeric, 2)::double precision AS luas_ha,
         COUNT(r.id) AS jumlah_faskes,
         CASE
-            WHEN COUNT(r.id) >= 2 THEN 'Prioritas Aman'
-            WHEN COUNT(r.id) = 1 THEN 'Buffer Sedang'
+            WHEN COUNT(r.id) >= 2 THEN 'Aman'
+            WHEN COUNT(r.id) = 1 THEN 'Risiko Sedang'
             ELSE 'Risiko Tinggi'
         END AS status_zona,
         CASE
@@ -31,7 +31,7 @@ LANGUAGE sql STABLE AS $$
         END AS zone_color
     FROM wilayah_kecamatan k
     LEFT JOIN rumah_sakit r ON ST_Intersects(k.geom, r.geom)
-    GROUP BY k.id, k.kode_pos, k.nama_kecamatan
+    GROUP BY k.id, k.kode_kecamatan, k.nama_kecamatan
     ORDER BY jumlah_faskes ASC, k.nama_kecamatan ASC;
 $$;
 
