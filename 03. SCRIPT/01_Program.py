@@ -12,6 +12,7 @@ import socket
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from importlib.util import module_from_spec, spec_from_file_location
@@ -445,15 +446,18 @@ def detect_live_conditions(lat: float, lon: float) -> dict[str, Any]:
     hhmm = now.hour * 60 + now.minute
     is_rush = (390 <= hhmm <= 540) or (960 <= hhmm <= 1170)
     is_rain, weather_label = False, "Cerah / Berawan"
-    try:
-        url = f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=precipitation,rain"
-        with urllib.request.urlopen(url, timeout=3) as resp:
-            cur = json.loads(resp.read()).get("current", {})
-        rain_mm = float(cur.get("rain", 0.0) or cur.get("precipitation", 0.0) or 0.0)
-        if rain_mm > 0.1:
-            is_rain, weather_label = True, f"Hujan ({rain_mm:.1f} mm)"
-    except Exception:
-        pass
+    def _fetch_weather() -> tuple[bool, str]:
+        try:
+            url = f"https://api.open-meteo.com/v1/forecast?latitude={lat:.2f}&longitude={lon:.2f}&current=precipitation,rain"
+            with urllib.request.urlopen(url, timeout=2.5) as resp:
+                cur = json.loads(resp.read()).get("current", {})
+            rain_mm = float(cur.get("rain", 0.0) or cur.get("precipitation", 0.0) or 0.0)
+            if rain_mm > 0.1:
+                return True, f"Hujan ({rain_mm:.1f} mm)"
+        except Exception:
+            pass
+        return False, "Cerah / Berawan"
+    is_rain, weather_label = _ttl_cache(f"wx_{lat:.2f}_{lon:.2f}", 300.0, _fetch_weather)
     return {"waktu_lokal": now.strftime("%H:%M"), "is_rush_hour": is_rush, "traffic_label": "Rush Hour" if is_rush else "Lancar / Normal", "is_rain": is_rain, "weather_label": weather_label}
 
 
@@ -486,10 +490,27 @@ def _fetch_osrm_route(lat1: float, lon1: float, lat2: float, lon2: float) -> tup
     return None
 
 
+def _query_radius_pair(lat: float, lon: float) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    conn = get_pg_connection()
+    if conn is not None:
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT kode_rs, nama_rs, tipe_rs, alamat, telepon, jarak_m FROM fn_rs_dalam_radius(%s, %s, %s);", (lon, lat, 5000.0))
+                rs_rows = cur.fetchall()
+                cur.execute("SELECT kode_bottleneck, nama_lokasi, kecamatan, delay_menit, jarak_m FROM fn_bottleneck_sekitar_titik(%s, %s, %s);", (lon, lat, 3000.0))
+                bn_rows = cur.fetchall()
+            conn.close()
+            return (
+                [{"kode_rs": r[0], "nama_rs": r[1], "tipe_rs": r[2], "alamat": r[3], "telepon": r[4], "jarak_m": float(r[5])} for r in rs_rows],
+                [{"kode_bottleneck": r[0], "nama_lokasi": r[1], "kecamatan": r[2], "delay_menit": float(r[3]), "jarak_m": float(r[4])} for r in bn_rows],
+            )
+        except Exception:
+            conn.close()
+    return query_rs_dalam_radius(lat, lon, 5000.0), query_bottleneck_sekitar_titik(lat, lon, 3000.0)
+
+
 def evaluate_routing(lat: float, lon: float, detour_flyover: bool = False, target_kode: str | None = None) -> dict[str, Any]:
     bottlenecks = get_bottlenecks()
-    cond = detect_live_conditions(lat, lon)
-    factor = (1.35 if cond["is_rush_hour"] else 1.0) * (1.15 if cond["is_rain"] else 1.0)
     hospitals = []
 
     for feat in get_rumah_sakit().get("features", []):
@@ -507,19 +528,30 @@ def evaluate_routing(lat: float, lon: float, detour_flyover: bool = False, targe
                 if not detour_flyover:
                     delay = max(delay, bn["delay_menit"])
                 nearest_bn = bn["nama"]
-        total_min = round((net_km / 35.0) * 60.0 * factor + delay, 1)
-        zona, zcol = classify_priority(total_min)
         hospitals.append({
             "kode_rs": props.get("kode_rs", ""), "nama_rs": props.get("nama_rs", "Rumah Sakit"),
             "tipe_rs": props.get("tipe_rs", ""), "alamat": props.get("alamat", ""), "telepon": props.get("telepon", ""),
             "lat": rs_lat, "lon": rs_lon, "euclidean_km": round(euc_km, 2), "network_km": round(net_km, 2),
-            "network_min": total_min, "bottleneck_delay_min": delay,
-            "bottleneck_terdekat": nearest_bn or "Bebas Hambatan Rel", "zona": zona, "zone_color": zcol,
+            "network_min": 0.0, "bottleneck_delay_min": delay,
+            "bottleneck_terdekat": nearest_bn or "Bebas Hambatan Rel", "zona": "", "zone_color": "#16A34A",
         })
 
     hospitals.sort(key=lambda h: h["euclidean_km"])
     top15 = hospitals[:15]
-    tbl = _fetch_osrm_table(lat, lon, top15)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_cond = pool.submit(detect_live_conditions, lat, lon)
+        f_tbl = pool.submit(_fetch_osrm_table, lat, lon, top15)
+        f_pg = pool.submit(_query_radius_pair, lat, lon)
+        cond = f_cond.result()
+        tbl = f_tbl.result()
+        rs_5km, bn_3km = f_pg.result()
+
+    factor = (1.35 if cond["is_rush_hour"] else 1.0) * (1.15 if cond["is_rain"] else 1.0)
+    for h in hospitals:
+        h["network_min"] = round((h["network_km"] / 35.0) * 60.0 * factor + h["bottleneck_delay_min"], 1)
+        h["zona"], h["zone_color"] = classify_priority(h["network_min"])
+
     if tbl:
         for cand, (dur_s, dist_m) in zip(top15, tbl):
             if dur_s is not None and dist_m is not None:
@@ -542,8 +574,6 @@ def evaluate_routing(lat: float, lon: float, detour_flyover: bool = False, targe
         else:
             route_coords = [[lat, lon], [selected["lat"], selected["lon"]]]
 
-    rs_5km = query_rs_dalam_radius(lat, lon, 5000.0)
-    bn_3km = query_bottleneck_sekitar_titik(lat, lon, 3000.0)
     return {
         "incident": {"lat": round(lat, 6), "lon": round(lon, 6)},
         "conditions": cond,
