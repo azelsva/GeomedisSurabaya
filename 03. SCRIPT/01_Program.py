@@ -1133,14 +1133,14 @@ def page_peta(request: Request):
         "jaringan_jalan": get_jalan(),
         "bottlenecks": get_bottlenecks(),
     }
-    return HTMLResponse(ui.render_page("peta.html", {"request": request, "active_page": "peta", "page_title": "Peta & Rute Layanan Kesehatan", "db_status": get_db_status_label(), "map_payload": payload}))
+    return HTMLResponse(ui.render_page("peta.html", {"request": request, "active_page": "peta", "page_title": "Rute Layanan Kesehatan", "db_status": get_db_status_label(), "map_payload": payload}))
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
 def page_dashboard(request: Request):
     rows = compute_spatial_disparity()
     return HTMLResponse(ui.render_page("dashboard.html", {
-        "request": request, "active_page": "dashboard", "page_title": "Dashboard Disparity", "db_status": get_db_status_label(),
+        "request": request, "active_page": "dashboard", "page_title": "Persebaran Layanan", "db_status": get_db_status_label(),
         "disparity_rows": rows, "total_kecamatan": len(rows), "total_rs": len(get_rumah_sakit().get("features", [])),
         "safe_count": sum(1 for r in rows if r["status_zona"] == "Aman"),
         "warn_count": sum(1 for r in rows if r["status_zona"] == "Risiko Sedang"),

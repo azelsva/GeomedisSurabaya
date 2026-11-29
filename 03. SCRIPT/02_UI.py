@@ -283,8 +283,8 @@ TEMPLATES: dict[str, str] = {
           <button class="sidebar-close" onclick="toggleSidebar(false)" aria-label="Tutup Menu">&#10005;</button>
         </div>
         <nav class="nav-list">
-          <a href="/peta" class="nav-item {% if active_page == 'peta' %}active{% endif %}"><span class="nav-code">01</span> Peta &amp; Rute Layanan Kesehatan</a>
-          <a href="/dashboard" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}"><span class="nav-code">02</span> Dashboard Disparity</a>
+          <a href="/peta" class="nav-item {% if active_page == 'peta' %}active{% endif %}"><span class="nav-code">01</span> Rute Layanan Kesehatan</a>
+          <a href="/dashboard" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}"><span class="nav-code">02</span> Persebaran Layanan</a>
           <a href="/katalog" class="nav-item {% if active_page == 'katalog' %}active{% endif %}"><span class="nav-code">03</span> Katalog RS Kemenkes</a>
           <a href="/wms-wfs" class="nav-item {% if active_page == 'wms' %}active{% endif %}"><span class="nav-code">04</span> Layanan WMS / WFS</a>
           <a href="/tentang" class="nav-item {% if active_page == 'tentang' %}active{% endif %}"><span class="nav-code">05</span> Tentang</a>

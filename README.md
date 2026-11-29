@@ -87,10 +87,10 @@ Jika ingin mempublikasikan layanan **WMS/WFS** untuk **QGIS**, lihat panduan len
 
 ## Fitur Utama & 3 Query Analisis PostGIS
 
-1. **Peta & Rute Layanan Kesehatan (`/peta`):**
+1. **Rute Layanan Kesehatan (`/peta`):**
    - Klik lokasi kejadian (atau *Gunakan Lokasi Saya*) untuk mencari RS terdekat berbasis rute jaringan jalan **OSRM**, penalti perlintasan rel sebidang (*bottleneck*), serta deteksi jam sibuk & cuaca.
    - Kontrol 5 layer dengan urutan z-index terkunci + ekspor **Peta Kartografi A3 (PDF)** sesuai layer aktif, basemap, dan rute yang tampil.
-2. **Dashboard Disparity (`/dashboard`):**
+2. **Persebaran Layanan (`/dashboard`):**
    - Statistik zonasi ketimpangan akses RS per kecamatan + ekspor CSV dan PDF.
 3. **Katalog RS (`/katalog`):**
    - Daftar 68 RS Kemenkes RI di Surabaya + ekspor CSV.
