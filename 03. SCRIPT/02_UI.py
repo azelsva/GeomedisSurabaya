@@ -533,7 +533,7 @@ FROM fn_bottleneck_sekitar_titik(112.752100, -7.257500, 3000);</pre>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
       <h3 style="color:var(--color-deep-teal);">Hasil Prioritas Rumah Sakit</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-inst" style="padding:6px 12px;font-size:12px;" onclick="const p=document.getElementById('petaSqlPanel');p.style.display=p.style.display==='none'?'block':'none';">Lihat SQL</button>
+        <button class="btn btn-inst" style="padding:6px 12px;font-size:12px;" onclick="const p=document.getElementById('petaSqlPanel');p.style.display=p.style.display==='none'?'block':'none';">Query &amp; Hasil PostGIS</button>
         <button class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="recomputeCurrent(null)">Reset ke RS Terdekat</button>
       </div>
     </div>
@@ -822,7 +822,7 @@ FROM fn_bottleneck_sekitar_titik(112.752100, -7.257500, 3000);</pre>
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
     <span class="badge badge-safe">{{ total_kecamatan }} Kecamatan &bull; {{ total_rs }} Rumah Sakit Kemenkes</span>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-inst" onclick="const p=document.getElementById('dashSqlPanel');p.style.display=p.style.display==='none'?'block':'none';">Lihat SQL</button>
+      <button class="btn btn-outline" onclick="const p=document.getElementById('dashSqlPanel');p.style.display=p.style.display==='none'?'block':'none';">Query SQL</button>
       <a href="/api/export/pdf" class="btn btn-outline">Cetak Peta Kartografi A3 (PDF)</a>
       <a href="/api/export/csv" class="btn btn-inst">Ekspor CSV</a>
       <a href="/api/export/geojson" class="btn btn-primary">Ekspor GeoJSON</a>
