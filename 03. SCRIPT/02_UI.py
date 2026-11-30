@@ -486,7 +486,7 @@ TEMPLATES: dict[str, str] = {
         <div id="sqlPanelCoords" class="mono" style="font-size:11.5px;color:var(--color-text-muted);margin-top:3px;">Titik Aktif: -7.25750, 112.75210</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="badge badge-warn">{{ db_status }}</span>
+        <span class="badge badge-safe">{{ db_status }}</span>
         <button class="btn btn-outline" style="padding:4px 10px;font-size:11px;" onclick="document.getElementById('petaSqlPanel').style.display='none';">Tutup</button>
       </div>
     </div>
@@ -828,22 +828,19 @@ FROM fn_bottleneck_sekitar_titik(112.752100, -7.257500, 3000);</pre>
       <a href="/api/export/geojson" class="btn btn-primary">Ekspor GeoJSON</a>
     </div>
   </div>
-  <div id="dashSqlPanel" class="card" style="display:none;background:#163336;color:#E3F6F5;">
-    <div class="mono" style="font-size:11px;color:#94CFD5;font-weight:700;margin-bottom:6px;">QUERY POSTGIS PERSEBARAN LAYANAN (ST_Area + ST_Intersects EPSG:32749)</div>
-    <pre class="mono" style="font-size:11.5px;overflow:auto;margin:0;white-space:pre-wrap;">SELECT kode_kecamatan, nama_kecamatan, luas_ha, jumlah_faskes, status_zona, zone_color
-FROM fn_disparity_kecamatan();
-
--- Definisi fungsi di PostgreSQL:
-SELECT
-    k.kode_kecamatan,
-    k.nama_kecamatan,
-    ROUND((ST_Area(k.geom) / 10000.0)::numeric, 2) AS luas_ha,
-    COUNT(r.id) AS jumlah_faskes,
-    CASE WHEN COUNT(r.id) >= 2 THEN 'Aman' WHEN COUNT(r.id) = 1 THEN 'Risiko Sedang' ELSE 'Risiko Tinggi' END AS status_zona
-FROM wilayah_kecamatan k
-LEFT JOIN rumah_sakit r ON ST_Intersects(k.geom, r.geom)
-GROUP BY k.id, k.kode_kecamatan, k.nama_kecamatan
-ORDER BY jumlah_faskes ASC, k.nama_kecamatan ASC;</pre>
+  <div id="dashSqlPanel" class="card" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+      <h3 style="color:var(--color-deep-teal);margin:0;">Query PostGIS Dashboard Persebaran Layanan</h3>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="badge badge-safe">{{ db_status }} &bull; {{ total_kecamatan }} kecamatan</span>
+        <button class="btn btn-outline" style="padding:4px 10px;font-size:11px;" onclick="document.getElementById('dashSqlPanel').style.display='none';">Tutup</button>
+      </div>
+    </div>
+    <pre class="mono" style="background:#163336;color:#E3F6F5;padding:12px 14px;border-radius:8px;font-size:12px;overflow:auto;margin:0 0 10px 0;white-space:pre-wrap;">SELECT kode_kecamatan, nama_kecamatan, luas_ha, jumlah_faskes, status_zona, zone_color
+FROM fn_disparity_kecamatan();</pre>
+    <div style="font-size:12px;color:var(--color-text-muted);">
+      Fungsi <code>fn_disparity_kecamatan()</code> menggabungkan <code>wilayah_kecamatan</code> dan <code>rumah_sakit</code> memakai <code>ST_Intersects(k.geom, r.geom)</code> serta menghitung luas <code>ST_Area(k.geom) / 10000.0</code>.
+    </div>
   </div>
   <div class="grid-4">
     <div class="card kpi-card"><div class="kpi-label">TOTAL RS KEMENKES</div><div class="kpi-value mono">{{ total_rs }}</div></div>

@@ -98,7 +98,7 @@ def get_db_status_label() -> str:
         conn = get_pg_connection()
         if conn is not None:
             conn.close()
-            return "PostGIS Aktif (EPSG:32749)"
+            return "PostGIS Aktif"
         return "Kemenkes RI & BIG"
     return _ttl_cache("db_status", 60.0, _check)
 
