@@ -479,6 +479,56 @@ TEMPLATES: dict[str, str] = {
       </div>
     </div>
   </div>
+  <div id="petaSqlPanel" class="card" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+      <div>
+        <h3 style="color:var(--color-deep-teal);margin:0;">Panel Query &amp; Hasil Analisis Spasial PostGIS</h3>
+        <div id="sqlPanelCoords" class="mono" style="font-size:11.5px;color:var(--color-text-muted);margin-top:3px;">Titik Aktif: -7.25750, 112.75210</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="badge badge-warn">{{ db_status }}</span>
+        <button class="btn btn-outline" style="padding:4px 10px;font-size:11px;" onclick="document.getElementById('petaSqlPanel').style.display='none';">Tutup</button>
+      </div>
+    </div>
+    <div class="grid-2" style="align-items:start;">
+      <div style="background:var(--color-surface-low);padding:14px;border-radius:10px;min-width:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div style="font-size:13px;font-weight:700;color:var(--color-deep-teal);">1. RS dalam Radius <span id="sqlRsCount" class="mono" style="font-weight:500;color:var(--color-text-muted);">(0 RS)</span></div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-outline rs-rad-btn" data-r="2000" style="padding:3px 9px;font-size:11px;" onclick="setSqlRsRadius(2000, this)">2 km</button>
+            <button class="btn btn-primary rs-rad-btn" data-r="5000" style="padding:3px 9px;font-size:11px;" onclick="setSqlRsRadius(5000, this)">5 km</button>
+            <button class="btn btn-outline rs-rad-btn" data-r="10000" style="padding:3px 9px;font-size:11px;" onclick="setSqlRsRadius(10000, this)">10 km</button>
+          </div>
+        </div>
+        <pre id="sqlRsCode" class="mono" style="background:#163336;color:#E3F6F5;padding:10px 12px;border-radius:8px;font-size:11px;overflow:auto;margin:0 0 10px 0;white-space:pre-wrap;">SELECT kode_rs, nama_rs, tipe_rs, alamat, telepon, jarak_m
+FROM fn_rs_dalam_radius(112.752100, -7.257500, 5000);</pre>
+        <div class="table-wrap" style="max-height:240px;overflow-y:auto;background:#FFFFFF;border-radius:8px;border:1px solid var(--color-border-subtle);">
+          <table>
+            <thead><tr><th>#</th><th>KODE</th><th>NAMA RS</th><th>TIPE</th><th>JARAK</th><th>AKSI</th></tr></thead>
+            <tbody id="sqlRsBody"><tr><td colspan="6" style="color:var(--color-text-muted);">Klik peta untuk memuat hasil query.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div style="background:var(--color-surface-low);padding:14px;border-radius:10px;min-width:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div style="font-size:13px;font-weight:700;color:var(--color-deep-teal);">2. Bottleneck Rel KA Sekitar <span id="sqlBnCount" class="mono" style="font-weight:500;color:var(--color-text-muted);">(0 titik)</span></div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-outline bn-rad-btn" data-r="1000" style="padding:3px 9px;font-size:11px;" onclick="setSqlBnRadius(1000, this)">1 km</button>
+            <button class="btn btn-primary bn-rad-btn" data-r="3000" style="padding:3px 9px;font-size:11px;" onclick="setSqlBnRadius(3000, this)">3 km</button>
+            <button class="btn btn-outline bn-rad-btn" data-r="5000" style="padding:3px 9px;font-size:11px;" onclick="setSqlBnRadius(5000, this)">5 km</button>
+          </div>
+        </div>
+        <pre id="sqlBnCode" class="mono" style="background:#163336;color:#E3F6F5;padding:10px 12px;border-radius:8px;font-size:11px;overflow:auto;margin:0 0 10px 0;white-space:pre-wrap;">SELECT kode_bottleneck, nama_lokasi, kecamatan, delay_menit, jarak_m
+FROM fn_bottleneck_sekitar_titik(112.752100, -7.257500, 3000);</pre>
+        <div class="table-wrap" style="max-height:240px;overflow-y:auto;background:#FFFFFF;border-radius:8px;border:1px solid var(--color-border-subtle);">
+          <table>
+            <thead><tr><th>#</th><th>KODE</th><th>LOKASI</th><th>KECAMATAN</th><th>DELAY</th><th>JARAK</th></tr></thead>
+            <tbody id="sqlBnBody"><tr><td colspan="6" style="color:var(--color-text-muted);">Klik peta untuk memuat hasil query.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
       <h3 style="color:var(--color-deep-teal);">Hasil Prioritas Rumah Sakit</h3>
@@ -486,15 +536,6 @@ TEMPLATES: dict[str, str] = {
         <button class="btn btn-inst" style="padding:6px 12px;font-size:12px;" onclick="const p=document.getElementById('petaSqlPanel');p.style.display=p.style.display==='none'?'block':'none';">Lihat SQL</button>
         <button class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="recomputeCurrent(null)">Reset ke RS Terdekat</button>
       </div>
-    </div>
-    <div id="petaSqlPanel" style="display:none;background:#163336;color:#E3F6F5;padding:12px 14px;border-radius:8px;margin-bottom:12px;">
-      <div class="mono" style="font-size:11px;color:#94CFD5;font-weight:700;margin-bottom:6px;">QUERY POSTGIS AKTIF (ST_DWithin + ST_Distance + ST_Transform EPSG:32749)</div>
-      <pre id="petaSqlCode" class="mono" style="font-size:11.5px;overflow:auto;margin:0;white-space:pre-wrap;">-- Klik peta untuk melihat parameter koordinat live
-SELECT kode_rs, nama_rs, tipe_rs, alamat, telepon, jarak_m
-FROM fn_rs_dalam_radius(112.752100, -7.257500, 5000.0);
-
-SELECT kode_bottleneck, nama_lokasi, kecamatan, delay_menit, jarak_m
-FROM fn_bottleneck_sekitar_titik(112.752100, -7.257500, 3000.0);</pre>
     </div>
     <div class="table-wrap">
       <table>
@@ -652,12 +693,7 @@ FROM fn_bottleneck_sekitar_titik(112.752100, -7.257500, 3000.0);</pre>
     if (data.conditions) {
       document.getElementById('liveCondText').innerText = `${data.conditions.waktu_lokal} • ${data.conditions.traffic_label} • ${data.conditions.weather_label}`;
     }
-    const sqlEl = document.getElementById('petaSqlCode');
-    if (sqlEl) {
-      const rsCnt = data.postgis_analysis ? data.postgis_analysis.radius_5km_rs_count : 0;
-      const bnCnt = data.postgis_analysis ? data.postgis_analysis.radius_3km_bottleneck_count : 0;
-      sqlEl.innerText = `-- Query live untuk titik (${lon.toFixed(6)}, ${lat.toFixed(6)})\nSELECT kode_rs, nama_rs, tipe_rs, alamat, telepon, jarak_m\nFROM fn_rs_dalam_radius(${lon.toFixed(6)}, ${lat.toFixed(6)}, 5000.0);  -- hasil: ${rsCnt} RS\n\nSELECT kode_bottleneck, nama_lokasi, kecamatan, delay_menit, jarak_m\nFROM fn_bottleneck_sekitar_titik(${lon.toFixed(6)}, ${lat.toFixed(6)}, 3000.0);  -- hasil: ${bnCnt} rel`;
-    }
+    refreshSqlPanels(lat, lon);
     const best = data.recommended_hospital;
     if (best) {
       const prefix = data.is_custom_target ? 'Rute Pilihan' : 'RS Terdekat';
@@ -677,6 +713,59 @@ FROM fn_bottleneck_sekitar_titik(112.752100, -7.257500, 3000.0);</pre>
         <td><span class="badge" style="background:${h.zone_color};color:#fff;">${h.zona}</span></td>
         <td><button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="routeToHospital('${h.kode_rs}')">Rute ke RS</button></td>
       </tr>`).join('');
+  }
+
+  let sqlRsRadius = 5000;
+  let sqlBnRadius = 3000;
+
+  function _setRadBtnActive(cls, val) {
+    document.querySelectorAll('.' + cls).forEach(b => {
+      const on = Number(b.getAttribute('data-r')) === val;
+      b.classList.toggle('btn-primary', on);
+      b.classList.toggle('btn-outline', !on);
+    });
+  }
+
+  function setSqlRsRadius(r, btn) {
+    sqlRsRadius = r;
+    _setRadBtnActive('rs-rad-btn', r);
+    const pt = activePoint || { lat: -7.2575, lon: 112.7521 };
+    loadSqlRs(pt.lat, pt.lon, r);
+  }
+
+  function setSqlBnRadius(r, btn) {
+    sqlBnRadius = r;
+    _setRadBtnActive('bn-rad-btn', r);
+    const pt = activePoint || { lat: -7.2575, lon: 112.7521 };
+    loadSqlBn(pt.lat, pt.lon, r);
+  }
+
+  async function loadSqlRs(lat, lon, r) {
+    document.getElementById('sqlRsCode').innerText = `SELECT kode_rs, nama_rs, tipe_rs, alamat, telepon, jarak_m\nFROM fn_rs_dalam_radius(${lon.toFixed(6)}, ${lat.toFixed(6)}, ${r});`;
+    const res = await fetch(`/api/analisis/radius-rs?lat=${lat}&lon=${lon}&radius_m=${r}`);
+    const d = await res.json();
+    const rows = d.rows || [];
+    document.getElementById('sqlRsCount').innerText = `(${rows.length} RS)`;
+    document.getElementById('sqlRsBody').innerHTML = rows.length
+      ? rows.map((x, i) => `<tr><td class="mono">${i + 1}</td><td class="mono" style="white-space:nowrap;">${x.kode_rs}</td><td><strong>${x.nama_rs}</strong></td><td>${x.tipe_rs}</td><td class="mono" style="white-space:nowrap;">${x.jarak_m.toLocaleString('en-US')} m</td><td><button class="btn btn-primary" style="padding:3px 9px;font-size:11px;" onclick="routeToHospital('${x.kode_rs}')">Rute</button></td></tr>`).join('')
+      : '<tr><td colspan="6" style="color:var(--color-text-muted);">Tidak ada rumah sakit dalam radius ini.</td></tr>';
+  }
+
+  async function loadSqlBn(lat, lon, r) {
+    document.getElementById('sqlBnCode').innerText = `SELECT kode_bottleneck, nama_lokasi, kecamatan, delay_menit, jarak_m\nFROM fn_bottleneck_sekitar_titik(${lon.toFixed(6)}, ${lat.toFixed(6)}, ${r});`;
+    const res = await fetch(`/api/analisis/bottleneck-sekitar?lat=${lat}&lon=${lon}&radius_m=${r}`);
+    const d = await res.json();
+    const rows = d.rows || [];
+    document.getElementById('sqlBnCount').innerText = `(${rows.length} titik)`;
+    document.getElementById('sqlBnBody').innerHTML = rows.length
+      ? rows.map((x, i) => `<tr><td class="mono">${i + 1}</td><td class="mono" style="white-space:nowrap;">${x.kode_bottleneck}</td><td><strong>${x.nama_lokasi}</strong></td><td>${x.kecamatan || '-'}</td><td class="mono" style="white-space:nowrap;">+${x.delay_menit} mnt</td><td class="mono" style="white-space:nowrap;">${x.jarak_m.toLocaleString('en-US')} m</td></tr>`).join('')
+      : '<tr><td colspan="6" style="color:var(--color-text-muted);">Tidak ada titik bottleneck rel KA dalam radius ini.</td></tr>';
+  }
+
+  function refreshSqlPanels(lat, lon) {
+    document.getElementById('sqlPanelCoords').innerText = `Titik Aktif: ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    loadSqlRs(lat, lon, sqlRsRadius);
+    loadSqlBn(lat, lon, sqlBnRadius);
   }
 
   function recomputeCurrent(overrideTarget) {
