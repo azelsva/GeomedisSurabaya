@@ -482,7 +482,19 @@ TEMPLATES: dict[str, str] = {
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
       <h3 style="color:var(--color-deep-teal);">Hasil Prioritas Rumah Sakit</h3>
-      <button class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="recomputeCurrent(null)">Reset ke RS Terdekat</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-inst" style="padding:6px 12px;font-size:12px;" onclick="const p=document.getElementById('petaSqlPanel');p.style.display=p.style.display==='none'?'block':'none';">Lihat SQL</button>
+        <button class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="recomputeCurrent(null)">Reset ke RS Terdekat</button>
+      </div>
+    </div>
+    <div id="petaSqlPanel" style="display:none;background:#163336;color:#E3F6F5;padding:12px 14px;border-radius:8px;margin-bottom:12px;">
+      <div class="mono" style="font-size:11px;color:#94CFD5;font-weight:700;margin-bottom:6px;">QUERY POSTGIS AKTIF (ST_DWithin + ST_Distance + ST_Transform EPSG:32749)</div>
+      <pre id="petaSqlCode" class="mono" style="font-size:11.5px;overflow:auto;margin:0;white-space:pre-wrap;">-- Klik peta untuk melihat parameter koordinat live
+SELECT kode_rs, nama_rs, tipe_rs, alamat, telepon, jarak_m
+FROM fn_rs_dalam_radius(112.752100, -7.257500, 5000.0);
+
+SELECT kode_bottleneck, nama_lokasi, kecamatan, delay_menit, jarak_m
+FROM fn_bottleneck_sekitar_titik(112.752100, -7.257500, 3000.0);</pre>
     </div>
     <div class="table-wrap">
       <table>
@@ -640,6 +652,12 @@ TEMPLATES: dict[str, str] = {
     if (data.conditions) {
       document.getElementById('liveCondText').innerText = `${data.conditions.waktu_lokal} • ${data.conditions.traffic_label} • ${data.conditions.weather_label}`;
     }
+    const sqlEl = document.getElementById('petaSqlCode');
+    if (sqlEl) {
+      const rsCnt = data.postgis_analysis ? data.postgis_analysis.radius_5km_rs_count : 0;
+      const bnCnt = data.postgis_analysis ? data.postgis_analysis.radius_3km_bottleneck_count : 0;
+      sqlEl.innerText = `-- Query live untuk titik (${lon.toFixed(6)}, ${lat.toFixed(6)})\nSELECT kode_rs, nama_rs, tipe_rs, alamat, telepon, jarak_m\nFROM fn_rs_dalam_radius(${lon.toFixed(6)}, ${lat.toFixed(6)}, 5000.0);  -- hasil: ${rsCnt} RS\n\nSELECT kode_bottleneck, nama_lokasi, kecamatan, delay_menit, jarak_m\nFROM fn_bottleneck_sekitar_titik(${lon.toFixed(6)}, ${lat.toFixed(6)}, 3000.0);  -- hasil: ${bnCnt} rel`;
+    }
     const best = data.recommended_hospital;
     if (best) {
       const prefix = data.is_custom_target ? 'Rute Pilihan' : 'RS Terdekat';
@@ -715,10 +733,28 @@ TEMPLATES: dict[str, str] = {
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
     <span class="badge badge-safe">{{ total_kecamatan }} Kecamatan &bull; {{ total_rs }} Rumah Sakit Kemenkes</span>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-inst" onclick="const p=document.getElementById('dashSqlPanel');p.style.display=p.style.display==='none'?'block':'none';">Lihat SQL</button>
       <a href="/api/export/pdf" class="btn btn-outline">Cetak Peta Kartografi A3 (PDF)</a>
       <a href="/api/export/csv" class="btn btn-inst">Ekspor CSV</a>
       <a href="/api/export/geojson" class="btn btn-primary">Ekspor GeoJSON</a>
     </div>
+  </div>
+  <div id="dashSqlPanel" class="card" style="display:none;background:#163336;color:#E3F6F5;">
+    <div class="mono" style="font-size:11px;color:#94CFD5;font-weight:700;margin-bottom:6px;">QUERY POSTGIS PERSEBARAN LAYANAN (ST_Area + ST_Intersects EPSG:32749)</div>
+    <pre class="mono" style="font-size:11.5px;overflow:auto;margin:0;white-space:pre-wrap;">SELECT kode_kecamatan, nama_kecamatan, luas_ha, jumlah_faskes, status_zona, zone_color
+FROM fn_disparity_kecamatan();
+
+-- Definisi fungsi di PostgreSQL:
+SELECT
+    k.kode_kecamatan,
+    k.nama_kecamatan,
+    ROUND((ST_Area(k.geom) / 10000.0)::numeric, 2) AS luas_ha,
+    COUNT(r.id) AS jumlah_faskes,
+    CASE WHEN COUNT(r.id) >= 2 THEN 'Aman' WHEN COUNT(r.id) = 1 THEN 'Risiko Sedang' ELSE 'Risiko Tinggi' END AS status_zona
+FROM wilayah_kecamatan k
+LEFT JOIN rumah_sakit r ON ST_Intersects(k.geom, r.geom)
+GROUP BY k.id, k.kode_kecamatan, k.nama_kecamatan
+ORDER BY jumlah_faskes ASC, k.nama_kecamatan ASC;</pre>
   </div>
   <div class="grid-4">
     <div class="card kpi-card"><div class="kpi-label">TOTAL RS KEMENKES</div><div class="kpi-value mono">{{ total_rs }}</div></div>
@@ -941,21 +977,67 @@ TEMPLATES: dict[str, str] = {
   <div class="card">
     <h3 style="color:var(--color-deep-teal);margin-bottom:10px;">3 Query Analisis Spasial PostGIS di Aplikasi</h3>
     <div class="grid-3">
-      <div style="background:var(--color-surface-low);padding:12px;border-radius:8px;">
-        <div class="mono" style="font-size:12px;font-weight:700;color:var(--color-deep-teal);">1. fn_disparity_kecamatan()</div>
-        <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;text-align:justify;">Menggunakan <code>ST_Area</code> &amp; <code>ST_Intersects</code> untuk menghitung luas kecamatan (Ha), jumlah RS, dan klasifikasi zona ketimpangan.</p>
+      <div style="background:var(--color-surface-low);padding:12px;border-radius:8px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+        <div>
+          <div class="mono" style="font-size:12px;font-weight:700;color:var(--color-deep-teal);">1. fn_disparity_kecamatan()</div>
+          <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;text-align:justify;">Menggunakan <code>ST_Area</code> &amp; <code>ST_Intersects</code> untuk menghitung luas kecamatan (Ha), jumlah RS, dan klasifikasi zona ketimpangan.</p>
+        </div>
+        <button class="btn btn-inst" style="padding:5px 10px;font-size:11px;align-self:flex-start;" onclick="toggleTentangSql('sqlQ1', this)">Lihat SQL</button>
+        <pre id="sqlQ1" class="mono" style="display:none;background:#163336;color:#E3F6F5;padding:10px;border-radius:6px;font-size:11px;overflow:auto;margin:0;white-space:pre-wrap;">SELECT k.kode_kecamatan, k.nama_kecamatan,
+  ROUND((ST_Area(k.geom)/10000.0)::numeric, 2) AS luas_ha,
+  COUNT(r.id) AS jumlah_faskes,
+  CASE WHEN COUNT(r.id)>=2 THEN 'Aman'
+       WHEN COUNT(r.id)=1 THEN 'Risiko Sedang'
+       ELSE 'Risiko Tinggi' END AS status_zona
+FROM wilayah_kecamatan k
+LEFT JOIN rumah_sakit r ON ST_Intersects(k.geom, r.geom)
+GROUP BY k.id, k.kode_kecamatan, k.nama_kecamatan;</pre>
       </div>
-      <div style="background:var(--color-surface-low);padding:12px;border-radius:8px;">
-        <div class="mono" style="font-size:12px;font-weight:700;color:var(--color-deep-teal);">2. fn_rs_dalam_radius()</div>
-        <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;text-align:justify;">Menggunakan <code>ST_DWithin</code>, <code>ST_Distance</code>, &amp; <code>ST_Transform</code> untuk mencari RS dalam radius 5 km dari titik klik insiden.</p>
+      <div style="background:var(--color-surface-low);padding:12px;border-radius:8px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+        <div>
+          <div class="mono" style="font-size:12px;font-weight:700;color:var(--color-deep-teal);">2. fn_rs_dalam_radius()</div>
+          <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;text-align:justify;">Menggunakan <code>ST_DWithin</code>, <code>ST_Distance</code>, &amp; <code>ST_Transform</code> untuk mencari RS dalam radius 5 km dari titik klik insiden.</p>
+        </div>
+        <button class="btn btn-inst" style="padding:5px 10px;font-size:11px;align-self:flex-start;" onclick="toggleTentangSql('sqlQ2', this)">Lihat SQL</button>
+        <pre id="sqlQ2" class="mono" style="display:none;background:#163336;color:#E3F6F5;padding:10px;border-radius:6px;font-size:11px;overflow:auto;margin:0;white-space:pre-wrap;">SELECT r.kode_rs, r.nama_rs, r.tipe_rs,
+  ROUND(ST_Distance(r.geom,
+    ST_Transform(ST_SetSRID(ST_MakePoint(p_lon, p_lat), 4326), 32749)
+  )::numeric, 1) AS jarak_m
+FROM rumah_sakit r
+WHERE ST_DWithin(r.geom,
+  ST_Transform(ST_SetSRID(ST_MakePoint(p_lon, p_lat), 4326), 32749),
+  p_radius_m)
+ORDER BY jarak_m ASC;</pre>
       </div>
-      <div style="background:var(--color-surface-low);padding:12px;border-radius:8px;">
-        <div class="mono" style="font-size:12px;font-weight:700;color:var(--color-deep-teal);">3. fn_bottleneck_sekitar_titik()</div>
-        <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;text-align:justify;">Menggunakan <code>ST_DWithin</code> &amp; <code>ST_Distance</code> untuk mendeteksi perlintasan rel KA rawan macet dalam radius 3 km.</p>
+      <div style="background:var(--color-surface-low);padding:12px;border-radius:8px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+        <div>
+          <div class="mono" style="font-size:12px;font-weight:700;color:var(--color-deep-teal);">3. fn_bottleneck_sekitar_titik()</div>
+          <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;text-align:justify;">Menggunakan <code>ST_DWithin</code> &amp; <code>ST_Distance</code> untuk mendeteksi perlintasan rel KA rawan macet dalam radius 3 km.</p>
+        </div>
+        <button class="btn btn-inst" style="padding:5px 10px;font-size:11px;align-self:flex-start;" onclick="toggleTentangSql('sqlQ3', this)">Lihat SQL</button>
+        <pre id="sqlQ3" class="mono" style="display:none;background:#163336;color:#E3F6F5;padding:10px;border-radius:6px;font-size:11px;overflow:auto;margin:0;white-space:pre-wrap;">SELECT b.kode_bottleneck, b.nama_lokasi, b.delay_menit,
+  ROUND(ST_Distance(b.geom,
+    ST_Transform(ST_SetSRID(ST_MakePoint(p_lon, p_lat), 4326), 32749)
+  )::numeric, 1) AS jarak_m
+FROM titik_bottleneck b
+WHERE ST_DWithin(b.geom,
+  ST_Transform(ST_SetSRID(ST_MakePoint(p_lon, p_lat), 4326), 32749),
+  p_radius_m)
+ORDER BY jarak_m ASC;</pre>
       </div>
     </div>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  function toggleTentangSql(id, btn) {
+    const el = document.getElementById(id);
+    const open = (el.style.display === 'none');
+    el.style.display = open ? 'block' : 'none';
+    btn.innerText = open ? 'Tutup SQL' : 'Lihat SQL';
+  }
+</script>
 {% endblock %}""",
 }
 
