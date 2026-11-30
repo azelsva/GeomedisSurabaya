@@ -62,21 +62,31 @@ KODE_POS_KECAMATAN: dict[str, str] = {
 # ==============================================================================
 # 2. PEMUAT DATA SPASIAL (POSTGIS QUERY BERPARAMETER + FALLBACK 01. DATA)
 # ==============================================================================
+_LAST_PG_ERROR = ""
+
+
 def get_pg_connection(password_override: str | None = None):
     """Membuka koneksi PostgreSQL/PostGIS menggunakan variabel PG* sesuai panduan IIG."""
+    global _LAST_PG_ERROR
     try:
         import psycopg2  # type: ignore
 
+        host = os.getenv("PGHOST", "localhost")
         pwd = password_override if password_override is not None else os.getenv("PGPASSWORD", "postgres")
-        return psycopg2.connect(
-            host=os.getenv("PGHOST", "localhost"),
+        sslmode = "require" if "supabase.com" in host else os.getenv("PGSSLMODE", "prefer")
+        conn = psycopg2.connect(
+            host=host,
             port=os.getenv("PGPORT", "5432"),
             user=os.getenv("PGUSER", "postgres"),
             password=pwd,
             dbname=os.getenv("PGDATABASE", "geomedis_surabaya"),
+            sslmode=sslmode,
             connect_timeout=5,
         )
-    except Exception:
+        _LAST_PG_ERROR = ""
+        return conn
+    except Exception as exc:
+        _LAST_PG_ERROR = str(exc)
         return None
 
 
@@ -1287,7 +1297,14 @@ def page_tentang(request: Request):
 
 @app.get("/api/health")
 def api_health():
-    return {"status": "ok", "db": get_db_status_label(), "rs_count": len(get_rumah_sakit().get("features", [])), "kecamatan_count": len(get_kecamatan().get("features", []))}
+    return {
+        "status": "ok",
+        "db": get_db_status_label(),
+        "pg_host": os.getenv("PGHOST", "<unset>"),
+        "db_error": _LAST_PG_ERROR or None,
+        "rs_count": len(get_rumah_sakit().get("features", [])),
+        "kecamatan_count": len(get_kecamatan().get("features", [])),
+    }
 
 
 @app.get("/api/route")
